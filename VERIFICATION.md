@@ -18,3 +18,14 @@ Blocked/unverified:
 - Browser interaction, microphone permissions and cross-device accessibility have not been manually tested.
 
 Prototype limits: seeded places and schematic map; keyword extraction; some English-only copy; optional learned embeddings require a compatible 8-dimensional endpoint; staff review clears uncertain flags but does not merge incidents. No government integration.
+
+## Tracking language branch
+
+Checked on 2026-11-30 with a clean source checkout. The app used a temporary PGlite database with pgvector over a local PostgreSQL socket. The checkout had no `.env` or speech and embedding credentials.
+
+- The production Vite build passed. Express then served the home page on port 3000 with speech disabled.
+- All 13 tests passed with the real HTTP integration suite enabled. Three complaints shared one incident. Each private link returned the officer's new status and retained its complaint language. The suite also exercised separate incidents, retry handling, safety ranking and officer permissions.
+- In Chromium, two residents filed typed reports and received different private links. One officer update appeared on both links. The Kannada link defaulted to Kannada.
+- Chromium sent localized status and team text with the matching Kannada, Hindi and English language codes. This button check used a mocked speech response.
+
+Docker was unavailable in this workspace. The container boot and its named volume still need a check on a Docker machine. A live Sarvam check also remains pending. Use a team key locally to check an actual Kannada-English recording and its spoken status reply.
