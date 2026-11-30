@@ -26,3 +26,28 @@ test('extracts spoken duration and a known place for confirmation',()=>{
  assert.equal(extract('Blocked drain at an unknown address').days,null);
  assert.equal(extract('Blocked drain at an unknown address').location,null);
 });
+
+test('extracts common Hindi-English and Kannada-English transcript variants',()=>{
+ const hindi=extract('Indiranagar mein naali teen din se band hai');
+ assert.equal(hindi.category,'drainage');
+ assert.equal(hindi.days,3);
+ assert.equal(hindi.location,'Indiranagar 100 Feet Road');
+ assert.equal(hindi.language,'hi-IN');
+ assert.equal(hindi.blocked,true);
+ const kannada=extract('Koramangala charandi mooru dina blocked');
+ assert.equal(kannada.category,'drainage');
+ assert.equal(kannada.days,3);
+ assert.equal(kannada.location,'Koramangala 5th Block');
+ assert.equal(kannada.language,'kn-IN');
+ assert.equal(extract('Pothole in Indiranagar or Jayanagar').location,null);
+ assert.equal(extract('Pothole in Koramangala 5th Block').blocked,false);
+});
+
+test('distinguishes explicit hazards, negation and unclear safety',()=>{
+ for(const phrase of ['No danger, streetlight is out','यहाँ खतरा नहीं है','ಇಲ್ಲಿ ಅಪಾಯ ಇಲ್ಲ']){
+  assert.equal(extract(phrase).hazard,false);
+ }
+ assert.equal(extract('Streetlight is out').hazard,null);
+ assert.equal(extract('Exposed wire near the bus stop').hazard,true);
+ assert.equal(extract('No danger on this side, but live wires are sparking across the road').hazard,true);
+});
