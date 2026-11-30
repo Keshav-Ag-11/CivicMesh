@@ -1,0 +1,40 @@
+name: Keyless Docker smoke test
+
+on:
+  push:
+    branches: [fix/demo-startup]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Start the app from a clean checkout
+        run: |
+          test ! -f .env
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 180
+      - name: Verify homepage and keyless API
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:3000/ | grep -q 'CivicMesh'
+          curl --fail --silent --show-error http://127.0.0.1:3000/api/config | grep -q '"speech":false'
+      - name: Verify complaint and officer workflows
+        run: npm test
+        env:
+          TEST_URL: http://127.0.0.1:3000
+      - name: Print service logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop services
+        if: always()
+        run: docker compose down --volumes

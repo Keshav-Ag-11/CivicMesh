@@ -8,7 +8,7 @@ services:
     volumes:
       - civicmesh-data:/var/lib/postgresql/data
     healthcheck:
-      test: [CMD-SHELL, pg_isready -U civicmesh]
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U civicmesh -d civicmesh]
       interval: 3s
       retries: 20
   app:
@@ -24,6 +24,11 @@ services:
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       NODE_ENV: production
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/config').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     depends_on:
       db:
         condition: service_healthy

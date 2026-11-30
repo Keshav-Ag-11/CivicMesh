@@ -29,3 +29,11 @@ Checked on 2026-11-30 with a clean source checkout. The app used a temporary PGl
 - Chromium sent localized status and team text with the matching Kannada, Hindi and English language codes. This button check used a mocked speech response.
 
 Docker was unavailable in this workspace. The container boot and its named volume still need a check on a Docker machine. A live Sarvam check also remains pending. Use a team key locally to check an actual Kannada-English recording and its spoken status reply.
+
+## Round 2 startup branch
+
+The build passed from the feature branch with no `.env` or provider credentials. Express served the production frontend using a temporary PGlite database with pgvector. All nine tests passed with the integration suite enabled. Three reports in Kannada, Hindi and English had separate tracking links and showed the same officer update.
+
+A Chromium run used simulated browser recognition to check editable transcripts, spoken duration, suggested location, explicit location confirmation and complaint registration. The Kannada complaint opened in Kannada. The three localized tracking speech requests used mocked audio replies.
+
+The Keyless Docker smoke test on GitHub Actions checks a clean Compose boot, the home page, the disabled Sarvam flag and the full integration suite. This workspace has no Docker engine, so the container run remains pending. Live microphone recognition and live Sarvam audio remain unverified.
