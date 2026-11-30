@@ -12,17 +12,25 @@ const terms = {
 };
 const spokenDays = {
  zero:0, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10,
- 'ಒಂದು':1, 'ಎರಡು':2, 'ಮೂರು':3, 'ನಾಲ್ಕು':4, 'ಐದು':5,
- 'एक':1, 'दो':2, 'तीन':3, 'चार':4, 'पाँच':5, 'पांच':5,
+ 'ಸೊನ್ನೆ':0, 'ಶೂನ್ಯ':0, 'ಒಂದು':1, 'ಎರಡು':2, 'ಮೂರು':3, 'ನಾಲ್ಕು':4, 'ಐದು':5,
+ 'ಆರು':6, 'ಏಳು':7, 'ಎಂಟು':8, 'ಒಂಬತ್ತು':9, 'ಹತ್ತು':10,
+ 'शून्य':0, 'ज़ीरो':0, 'जीरो':0, 'एक':1, 'दो':2, 'तीन':3, 'चार':4, 'पाँच':5, 'पांच':5,
+ 'छह':6, 'सात':7, 'आठ':8, 'नौ':9, 'दस':10,
+};
+const placeAliases = {
+ 'Indiranagar 100 Feet Road': /indira\s*nagar|ಇಂದಿರಾ\s*ನಗರ|इंदिरा\s*नगर|इन्दिरा\s*नगर/i,
+ 'Koramangala 5th Block': /kora\s*mangala|ಕೋರಮಂಗಲ|ಕೊರಮಂಗಲ|कोरमंगला/i,
+ 'Jayanagar 4th Block': /jaya\s*nagar|ಜಯನಗರ|जया?\s*नगर/i,
 };
 export function extract(text) {
  const category = Object.keys(terms).find(k=>terms[k].test(text)) || 'unknown';
  const hazard = /exposed|spark|danger|injur|ತಂತಿ|ಅಪಾಯ|खतरा|खुला.*तार/i.test(text);
  const normalized = text.toLowerCase().replace(/[೦-೯०-९]/gu, digit => String(digit.charCodeAt(0) - (digit >= '೦' ? '೦' : '०').charCodeAt(0)));
- const duration = normalized.match(/(?:^|[^\p{L}\p{M}\p{N}.,])([\p{L}\p{M}]+|[0-9]+)\s*(?:days?\b|ದಿನ|दिन)/u)?.[1];
+ const duration = normalized.match(/(?:^|[^\p{L}\p{M}\p{N}.,+\-−])([\p{L}\p{M}]+|[0-9]+)\s*(?:days?\b|ದಿನ|दिन)/u)?.[1];
  const days = duration === undefined ? null : Object.hasOwn(spokenDays,duration) ? spokenDays[duration] :
   /^[0-9]+$/.test(duration) && Number(duration)<=3650 ? Number(duration) : null;
- const location = locations.find(place=>normalized.includes(place.name.toLowerCase()))?.name ?? null;
+ const matches = locations.filter(({name})=>placeAliases[name]?.test(normalized));
+ const location = matches.length===1 ? matches[0].name : null;
  return {category,days,location,hazard,blocked:/blocked|block|ಮುಚ್ಚಿ|ತಡೆ|बंद|जाम/i.test(text),language:/[\u0C80-\u0CFF]/.test(text)?'kn-IN':/[\u0900-\u097F]/.test(text)?'hi-IN':'en-IN'};
 }
 // Demo semantic basis: shared issue terms map all supported scripts to the same axis.

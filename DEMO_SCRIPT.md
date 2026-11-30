@@ -1,10 +1,10 @@
 # Recording plan - under 3 minutes
 
-Start with the **no-key demo**. Use browser speech in the recording if you have tested the microphone and confirmed the recognised text. The typed fallback is ready if recognition is unavailable. Display the Simulated banner. Pre-open three resident tabs and the officer page. Do not show private links beyond the recording context. No live Sarvam speech is claimed.
+Start with **Start voice report** after testing microphone input and spoken prompts on the recording device. Browser speech may work without a key when both recognition and a local voice are available for the selected language. **Use the form** preserves the draft if audio fails. Display the Simulated banner. Pre-open three resident tabs and the officer page. Keep private links within the recording context.
 
 0:00-0:20 - Home and language choices. "CivicMesh helps Bengaluru residents describe a civic issue in Kannada, Hindi or English. This prototype simulates every department; it does not send reports to government."
 
-0:20-1:10 - Say “Blocked drain for four days at Indiranagar 100 Feet Road” if browser speech is working. Otherwise, type it. Review the transcript. Confirm duration, seeded Indiranagar location and safety. Review, then separately confirm the matching drain. Show the unique receipt. Quickly repeat with the Kannada and Hindi phrases using prepared tabs. "Three residents receive separate private references while staff manage one incident. These no-key vectors use shared issue terms across our demo languages."
+0:20-1:10 - Say “Blocked drain for four days at Indiranagar 100 Feet Road.” Answer the safety and access questions. Listen to the summary, say “change duration,” give the corrected duration, and say “confirm.” Say the numbered link choice for the seeded drain and show the receipt as it is read aloud. Use prepared Kannada and Hindi tabs to show the two other private receipts for the same incident. "Three residents receive separate private references while staff manage one incident. These no-key vectors use shared issue terms across our demo languages."
 
 1:10-1:35 - Report a pothole at the same place and choose separate. Show an exposed-wire report and the Call 112 now message. "A nearby pothole remains separate. Safety hazards rank High; complaint volume never outranks safety."
 

@@ -16,6 +16,8 @@ Local demo officer password: `civicmesh-demo`. Click **Officer workspace**. The 
 
 ## Four judge cases
 
+For a guided voice walkthrough, choose a language and select **Start voice report**. Say “Blocked drain for four days at Indiranagar 100 Feet Road,” then answer the safety and access questions. After the readback, say **change duration** and give the corrected number of days, or say **confirm** to review nearby reports. Say **link one** to link the first numbered match, **separate** to file independently, or **unsure** to file separately for review. When there is no match, say **submit**. The receipt is read aloud when playback is available. **Use the form** carries the draft into the existing report form.
+
 1. Select English, Report an Issue, type `Blocked drain for 4 days`; use text; duration 4; select **Indiranagar 100 Feet Road**, explicitly confirm; confirm no immediate hazard and blocked access; review and check nearby issues. Choose **Link my report** on the seeded drain. Save the private link.
 2. Repeat in Kannada with `ಚರಂಡಿ ಮುಚ್ಚಿದೆ 4 ದಿನ` and Hindi with `नाली बंद है 4 दिन`, selecting the same location and linking each complaint to the same drain. Each receipt has a unique CM reference; officers see the drain's complaint count rise by three. These supplied phrases exercise the deterministic vocabulary, not general language understanding.
 3. Report `pothole` at that location. The drain cannot appear because categories differ. Choose **Submit report** when there is no match. On a matching drain, **Report separately** creates its own incident and **I’m not sure, send for review** files it separately for officer review.
@@ -44,6 +46,8 @@ Integration reviewed against official docs on 2026-11-30:
 - https://docs.sarvam.ai/api-reference/text-to-speech/convert
 
 A private tracking link opens in the complaint's saved language. The language selector changes the displayed status and team and the spoken tracking update for that page. Audio is processed in memory and sent to Sarvam only when recording is enabled; local replay URLs are browser-local. Typed report text and its extracted fields remain in localStorage until submission; use a private device. See VERIFICATION.md for the speech checks.
+
+Guided reporting speaks prompts and opens the microphone after each turn. It uses Sarvam for playback when configured and a matching on-device voice when available. Without a matching voice, the question stays visible and the form remains available. Browser speech recognition and installed voices vary by device and language. Rehearse live audio on the device you plan to use.
 
 Optional `DATABASE_URL` may point to a Supabase PostgreSQL session pooler with `sslmode=require`. The role needs permission to enable vector and initialize tables. This connection was not credential-tested. The bundled local DB is the default.
 

@@ -4,9 +4,12 @@ import {trackingLanguage,trackingUpdate} from './tracking.js';
 import './style.css';
 import ReportVoice from './ReportVoice.jsx';
 import DuplicateReview from './DuplicateReview.jsx';
+import GuidedReport from './GuidedReport.jsx';
+import {voiceCopy} from './voiceGuide.js';
+import {useSpeechOutput} from './useSpeechOutput.js';
 
-const api=async(path,body,method='POST')=>{
- const r=await fetch('/api'+path,{method:body?method:'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+const api=async(path,body,method='POST',signal)=>{
+ const r=await fetch('/api'+path,{method:body?method:'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,signal});
  const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j;
 };
 const labels={
@@ -33,31 +36,20 @@ function App(){
  const token=location.pathname.split('/')[2];
  async function refreshTrack(){setTrack(await api('/track/'+token));}
  useEffect(()=>{if(page!=='tracking'||!token)return;refreshTrack().catch(e=>setError(e.message));const id=setInterval(()=>refreshTrack().catch(()=>{}),5000);return()=>clearInterval(id);},[page]);
- const [voice,setVoice]=useState('Idle'),[transcript,setTranscript]=useState(null);
- const audio=useRef(null),speechRequest=useRef(null),detectedLanguage=useRef(null);
- function stopPlayback(){
-  speechRequest.current=null;
-  audio.current?.pause();
-  setVoice('Idle');
+ const [transcript,setTranscript]=useState(null);
+ const detectedLanguage=useRef(null);
+ const playback=useSpeechOutput(api);
+ const {speak: readAloud,stop: stopPlayback,speaking}=playback;
+ const {speech}=cfg;
+ const receiptCopy=voiceCopy[receipt?.language || lang];
+ function speak(text,language=lang,reportFailure=false){
+  return readAloud(text,language,speech).then(result=>{
+   if(reportFailure&&result==='unavailable')setError(voiceCopy[language].audioUnavailable);
+  });
  }
- async function speak(text,language=lang){
-  if(!cfg.speech)return;
-  stopPlayback();
-  const request={};
-  speechRequest.current=request;
-  setVoice('Speaking');
-  try{
-   const r=await api('/speech/speak',{text,language});
-   if(speechRequest.current!==request)return;
-   audio.current=new Audio('data:audio/wav;base64,'+r.audios[0]);
-   audio.current.onended=()=>{if(speechRequest.current===request)stopPlayback();};
-   await audio.current.play();
-  }catch(e){
-   if(speechRequest.current!==request)return;
-   stopPlayback();
-   setError(e.message);
-  }
- }
+ useEffect(()=>{
+  if(page==='receipt'&&receipt?.guided)void readAloud(receiptCopy.receipt(receipt.reference),receipt.language,speech);
+ },[page,receipt,receiptCopy,readAloud,speech]);
  async function applyTranscript(){
  const text=(transcript??draft.description).trim();const e=await api('/extract',{text});
  const reportLanguage=explicit?lang:detectedLanguage.current||e.language;
@@ -68,9 +60,22 @@ function App(){
  setStep(1);
  }
  async function findDuplicates(){setCandidates(await api('/candidates',draft));}
- async function submit(answer,incident){
- const r=await api('/complaints',{...draft,days:Number(draft.days),language:lang,duplicate:answer,incident});
- setReceipt(r);detectedLanguage.current=null;localStorage.removeItem('civicmesh-draft');setDraft(blank());setPage('receipt');
+ async function submit(report,answer,incident,guided=false){
+ const language=report.language||lang;
+ const r=await api('/complaints',{...report,days:Number(report.days),language,duplicate:answer,incident});
+ setReceipt({...r,guided,language});detectedLanguage.current=null;localStorage.removeItem('civicmesh-draft');setDraft(blank());setPage('receipt');
+ }
+ function useReportForm(){
+  let next=0;
+  if(draft.description){
+   if(draft.days===''||draft.days==null)next=1;
+   else if(!draft.confirmed)next=2;
+   else if(draft.hazard==null)next=3;
+   else next=4;
+  }
+  setStep(next);
+  setCandidates(null);
+  setPage('report');
  }
  async function officers(){setIncidents(await api('/officer'));setPage('officer');}
  const priority=n=>['','Low','Medium','High'][n];
@@ -85,7 +90,10 @@ function App(){
   )}
  </nav>
  {error&&<div role="alert" className="alert">{error}</div>}
- {page==='home'&&<><section className="hero"><div className="eyebrow">YOUR NEIGHBOURHOOD. YOUR VOICE.</div><h1>Small reports.<br/><em>Shared progress.</em></h1><p>Help Bengaluru work better, one street at a time. Report a civic issue in your language and follow what happens next.</p><div className="actions"><button className="primary" onClick={()=>{setPage('report');setStep(0);}}>＋ {t.report}</button><button onClick={()=>setPage('lookup')}>{t.track} →</button></div><small>No government submission is made. This is a simulated civic service.</small></section><div className="cards"><article><b>01 · Tell us</b><p>Speak or type in Kannada, Hindi or English.</p></article><article><b>02 · Connect the dots</b><p>Confirm if neighbours reported the same issue.</p></article><article><b>03 · Stay in the loop</b><p>A private link follows your shared incident.</p></article></div></>}
+ {page==='home'&&<><section className="hero"><div className="eyebrow">YOUR NEIGHBOURHOOD. YOUR VOICE.</div><h1>Small reports.<br/><em>Shared progress.</em></h1><p>Help Bengaluru work better, one street at a time. Report a civic issue in your language and follow what happens next.</p><div className="actions"><button className="primary" onClick={()=>setPage('guided')}>🎙 {voiceCopy[lang].start}</button><button onClick={()=>{setPage('report');setStep(0);}}>{t.report}</button><button onClick={()=>setPage('lookup')}>{t.track} →</button></div><small>No government submission is made. This is a simulated civic service.</small></section><div className="cards"><article><b>01 · Tell us</b><p>Speak or type in Kannada, Hindi or English.</p></article><article><b>02 · Connect the dots</b><p>Confirm if neighbours reported the same issue.</p></article><article><b>03 · Stay in the loop</b><p>A private link follows your shared incident.</p></article></div></>}
+ {page==='guided'&&<GuidedReport key={lang} api={api} config={cfg} draft={draft} setDraft={setDraft} language={lang}
+  playback={playback} onSubmit={(report,answer,incident)=>submit(report,answer,incident,true)}
+  onForm={useReportForm}/>}
  {page==='report'&&<section className="panel"><div className="eyebrow">REPORT AN ISSUE · STEP {step+1} OF 5</div><h1 className="sm">{[t.issue,t.duration,t.location,t.risk,t.summary][step]}</h1>
  {step===0&&<><ReportVoice speech={cfg.speech} language={lang} languageHint={explicit?lang:detectedLanguage.current}
   stopPlayback={stopPlayback}
@@ -102,10 +110,10 @@ function App(){
   candidates={candidates}
   language={lang}
   onCheck={()=>run(findDuplicates)}
-  onChoose={(answer,incident)=>run(()=>submit(answer,incident))}
+  onChoose={(answer,incident)=>run(()=>submit(draft,answer,incident))}
  /></>}
  {step>0&&<button className="back" onClick={()=>{setStep(step-1);setCandidates(null);}}>← Back</button>}</section>}
- {page==='receipt'&&receipt&&<section className="panel"><div className="eyebrow">SIMULATED RECEIPT</div><h1 className="sm">Your voice is on the map.</h1><p>No report was sent to the government.</p><p className="ref">{receipt.reference}</p><p>Keep this private tracking link. Anyone with it can see your report.</p><a className="button primary" href={receipt.url}>Track this complaint →</a><p><input readOnly aria-label="Private tracking link" value={location.origin+receipt.url}/></p></section>}
+ {page==='receipt'&&receipt&&<section className="panel"><div className="eyebrow">SIMULATED RECEIPT</div><h1 className="sm">Your voice is on the map.</h1><p>No report was sent to the government.</p><p className="ref">{receipt.reference}</p><button disabled={speaking} onClick={()=>speak(receiptCopy.receipt(receipt.reference),receipt.language,true)}>{receiptCopy.speakReceipt}</button><p>Keep this private tracking link. Anyone with it can see your report.</p><a className="button primary" href={receipt.url}>Track this complaint →</a><p><input readOnly aria-label="Private tracking link" value={location.origin+receipt.url}/></p></section>}
  {page==='lookup'&&<section className="panel"><h1 className="sm">{t.track}</h1><p>Paste the private tracking link from your simulated receipt. A reference alone cannot expose a complaint.</p><input value={link} onChange={e=>setLink(e.target.value)} placeholder="http://localhost:3000/track/…"/><button className="primary" onClick={()=>{const match=link.match(/\/track\/([a-f0-9]{64})$/);if(match)location.href='/track/'+match[1];else setError('Enter a valid private tracking link');}}>Open tracking</button></section>}
  {page==='tracking'&&update&&<section className="panel">
   <div className="eyebrow">SIMULATED · PRIVATE TRACKING</div>
@@ -118,8 +126,8 @@ function App(){
   <p>Last stored update: {new Date(track.updated_at).toLocaleString()}</p>
   <p>Requests recorded: {track.requests}</p>
   <button onClick={()=>run(refreshTrack)}>Refresh status</button>
-  <button disabled={!cfg.speech||voice==='Speaking'} onClick={()=>speak(update.text,update.language)}>
-   {voice==='Speaking'?update.speaking:update.listen}
+  <button disabled={!cfg.speech||speaking} onClick={()=>speak(update.text,update.language,true)}>
+   {speaking?update.speaking:update.listen}
   </button>
   {cfg.speech===false&&<p role="status">{update.unavailable}</p>}
   <button onClick={()=>run(async()=>{await api('/track/'+token+'/requests',{kind:track.status==='Resolved'?'reopen':'escalation'});await refreshTrack();})}>{track.status==='Resolved'?'Request reopening':'Request escalation'}</button>
