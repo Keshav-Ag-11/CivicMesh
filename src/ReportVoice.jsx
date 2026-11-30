@@ -1,17 +1,51 @@
 import React, {useEffect, useRef, useState} from 'react';
 
-export default function ReportVoice({speech, language, languageHint, onTranscript, stopPlayback}) {
+function watchForPause(stream, stop) {
+ const Context = window.AudioContext || window.webkitAudioContext;
+ if (!Context) return;
+ let context;
+ try {
+  context = new Context();
+  const analyser = context.createAnalyser();
+  context.createMediaStreamSource(stream).connect(analyser);
+  const samples = new Float32Array(analyser.fftSize);
+  const started = performance.now();
+  let lastSound;
+  void context.resume().catch(() => {});
+  const interval = setInterval(() => {
+   if (context.state !== 'running') return;
+   analyser.getFloatTimeDomainData(samples);
+   const level = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
+   const now = performance.now();
+   if (level > 0.02) lastSound = now;
+   if (lastSound === undefined ? now - started > 8000 : now - lastSound > 1400) stop();
+  }, 80);
+  return () => {
+   clearInterval(interval);
+   void context.close().catch(() => {});
+  };
+ } catch {
+  if (context) void context.close().catch(() => {});
+ }
+}
+
+export default function ReportVoice({speech, language, languageHint, onTranscript, stopPlayback, listenKey}) {
  const active = useRef(null);
+ const lastAutomaticTurn = useRef(0);
  const [state, setState] = useState('Idle');
  const [error, setError] = useState('');
  const [replay, setReplay] = useState(null);
  const browserRecognizer = window.SpeechRecognition || window.webkitSpeechRecognition;
- const available = speech === true ? !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder) : !!browserRecognizer;
+ const provider = speech === true && !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+ const available = provider || !!browserRecognizer;
+ const guided = listenKey !== undefined;
 
  function finish(session) {
   if (active.current !== session) return;
   active.current = null;
   clearTimeout(session.timer);
+  session.stopWatching?.();
+  session.stopWatching = null;
   session.stream?.getTracks().forEach(track => track.stop());
   setState('Idle');
  }
@@ -24,6 +58,10 @@ export default function ReportVoice({speech, language, languageHint, onTranscrip
 
  function dispose(session) {
   clearTimeout(session?.timer);
+  if (session?.stopWatching) {
+   session.stopWatching();
+   session.stopWatching = null;
+  }
   session?.controller.abort();
   try {
    session?.recognition?.abort();
@@ -45,6 +83,12 @@ export default function ReportVoice({speech, language, languageHint, onTranscrip
   if (replay) URL.revokeObjectURL(replay);
  }, [replay]);
 
+ useEffect(() => {
+  if (!listenKey || listenKey === lastAutomaticTurn.current || speech === undefined) return;
+  lastAutomaticTurn.current = listenKey;
+  void start();
+ }, [listenKey, speech]);
+
  async function start() {
   if (active.current || !available) return;
   stopPlayback();
@@ -54,7 +98,7 @@ export default function ReportVoice({speech, language, languageHint, onTranscrip
   setReplay(null);
   setState('Starting');
   try {
-   if (!speech) {
+   if (!provider) {
     const recognition = new browserRecognizer();
     session.recognition = recognition;
     recognition.lang = language;
@@ -65,13 +109,22 @@ export default function ReportVoice({speech, language, languageHint, onTranscrip
      if (active.current !== session) return;
      const text = event.results[event.resultIndex]?.[0]?.transcript?.trim();
      if (text) {
-      onTranscript(text, language);
       finish(session);
+      onTranscript(text, language);
      }
     };
     recognition.onerror = () => fail(session, 'Browser speech failed. Try again or type your report.');
     recognition.onend = () => fail(session, 'No speech recognised. Try again or type your report.');
     recognition.start();
+    if (active.current === session) {
+     session.timer = setTimeout(() => {
+      try {
+       recognition.stop();
+      } catch {
+       fail(session, 'No speech recognised. Try again or type your report.');
+      }
+     }, 29000);
+    }
     return;
    }
 
@@ -93,6 +146,8 @@ export default function ReportVoice({speech, language, languageHint, onTranscrip
    };
    recorder.onstop = async () => {
     clearTimeout(session.timer);
+    session.stopWatching?.();
+    session.stopWatching = null;
     stream.getTracks().forEach(track => track.stop());
     if (active.current !== session) return;
     setState('Processing');
@@ -100,20 +155,26 @@ export default function ReportVoice({speech, language, languageHint, onTranscrip
      if (!chunks.length) throw Error('No audio recorded. Try again or type your report.');
      const form = new FormData();
      const recording = new Blob(chunks, {type: recorder.mimeType});
-     setReplay(URL.createObjectURL(recording));
+     if (!guided) setReplay(URL.createObjectURL(recording));
      form.append('audio', recording, 'recording');
      if (languageHint) form.append('language', languageHint);
      const response = await fetch('/api/speech/transcribe', {method: 'POST', body: form, signal: session.controller.signal});
      const result = await response.json();
      if (!response.ok || !result.transcript?.trim()) throw Error(result.error || 'No speech recognised. Try again or type your report.');
-     if (active.current === session) onTranscript(result.transcript.trim(), result.language_code);
+     if (active.current !== session) return;
      finish(session);
+     onTranscript(result.transcript.trim(), result.language_code);
     } catch (err) {
      fail(session, err.message);
     }
    };
    recorder.start();
    setState('Listening');
+   if (guided) {
+    session.stopWatching = watchForPause(stream, () => {
+     if (recorder.state === 'recording') recorder.stop();
+    });
+   }
    session.timer = setTimeout(() => {
     if (recorder.state === 'recording') recorder.stop();
    }, 29000);
@@ -124,9 +185,9 @@ export default function ReportVoice({speech, language, languageHint, onTranscrip
  }
 
  return <>
-  <p>{speech === undefined ? 'Checking voice availability…' : speech ? 'Sarvam speech' : available ? 'Browser speech · select your language first. Your browser may process audio online.' : 'Voice input is unavailable in this browser. Type your report below.'}</p>
+  <p>{speech === undefined ? 'Checking voice availability…' : provider ? 'Sarvam speech' : available ? 'Browser speech · select your language first. Your browser may process audio online.' : 'Voice input is unavailable in this browser. Use the form to continue.'}</p>
   <div className="actions">
-   <button onClick={start} disabled={!available || speech === undefined || state !== 'Idle'}>🎙 Start recording</button>
+   <button onClick={start} disabled={!available || speech === undefined || state !== 'Idle'}>{guided ? '🎙 Answer by voice' : '🎙 Start recording'}</button>
    <button disabled={state !== 'Listening'} onClick={() => {
     const session = active.current;
     if (session?.recorder?.state === 'recording') session.recorder.stop();
