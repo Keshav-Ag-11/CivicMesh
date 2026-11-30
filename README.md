@@ -10,7 +10,7 @@ Install Docker Desktop and start its Linux engine, then from this folder:
 docker compose up --build
 ```
 
-Open http://localhost:3000. No `.env`, keys, Supabase account or external API is needed. The first start installs pgvector, schema and 300 synthetic complaints automatically. Docker named volume `civicmesh-data` preserves records on normal restarts. `docker compose down` retains data; deleting the volume destroys records.
+Open http://localhost:3000. No `.env`, keys, Supabase account or external API is needed. The first start installs pgvector and the schema, then seeds 50 demo incidents at distinct Bengaluru locations (17 Low, 17 Medium, 16 High). Existing installations replace the old demo fixtures once, preserving submitted complaints and any legacy incidents linked to other complaints or tracking requests. Docker named volume `civicmesh-data` preserves records on normal restarts. `docker compose down` retains data; deleting the volume destroys records.
 
 Local demo officer password: `civicmesh-demo`. Click **Officer workspace**. The sign-in is enabled only when `DEMO_MODE=true` (Compose default). For public deployment set `DEMO_MODE=false`, a strong `OFFICER_PASSWORD`, and `COOKIE_SECURE=true` behind HTTPS; do not expose this prototype publicly without a security review. Add COOKIE_SECURE to the app environment if deploying. Sessions are server-side, expire after eight hours and clear on restart.
 
@@ -25,7 +25,7 @@ For a guided voice walkthrough, choose a language and select **Start voice repor
 
 No resident account registration is needed; complaint registration issues a private 256-bit token. Reference numbers alone cannot retrieve a report. Keep tracking links private.
 
-The officer workspace plots stored incident coordinates on OpenStreetMap. Switch between priority pins and a weighted heatmap. The department filter and **Refresh queue** apply to both the map and the queue. Street tiles need internet access and require no API key. The map uses synthetic incident data and does not perform address geocoding. See the [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/).
+The officer workspace plots stored incident coordinates on OpenStreetMap. Switch between priority pins and a weighted heatmap. The department filter and **Refresh queue** apply to both the map and the queue. Street tiles need internet access and require no API key. Demo pins use approximate locations adapted from [KSRSAC Bengaluru ward data published by DataMeet](https://github.com/datameet/Municipal_Spatial_Data/tree/master/Bangalore) under [CC BY-SA 2.5 India](https://creativecommons.org/licenses/by-sa/2.5/in/). See the [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/).
 
 ## Implementation
 

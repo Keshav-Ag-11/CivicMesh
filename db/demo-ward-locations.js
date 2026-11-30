@@ -1,0 +1,57 @@
+// Representative points calculated from KSRSAC ward polygons published by DataMeet.
+// https://github.com/datameet/Municipal_Spatial_Data/tree/master/Bangalore
+// Coordinate data is adapted under CC BY-SA 2.5 India: https://creativecommons.org/licenses/by-sa/2.5/in/
+export const demoWardLocations = [
+  // North
+  ['Yelahanka Satellite Town', 13.09134, 77.58772],
+  ['Vidyaranyapura', 13.07418, 77.55830],
+  ['Jakkuru', 13.06800, 77.61733],
+  ['Thanisandra', 13.06071, 77.63401],
+  ['Hebbala', 13.03308, 77.59229],
+  ['Hennur', 13.03659, 77.62942],
+  ['Horamavu', 13.05353, 77.65550],
+  ['Sanjaya Nagar', 13.03681, 77.58122],
+  ['Kogilu', 13.10280, 77.62686],
+  ['Nagavara', 13.03263, 77.61865],
+  // East
+  ['Whitefield', 12.96627, 77.73173],
+  ['Kadugodi', 12.99261, 77.76566],
+  ['Varthuru', 12.93323, 77.73868],
+  ['Marathahalli', 12.94238, 77.69701],
+  ['Bellanduru', 12.93910, 77.67291],
+  ['Mahadevapura', 12.98738, 77.68418],
+  ['K R Puram', 13.01307, 77.69351],
+  ['AECS Layout', 12.96328, 77.70945],
+  ['Medahalli', 13.02392, 77.70321],
+  ['Doddakanahalli', 12.90950, 77.67755],
+  // South
+  ['HSR - Singasandra', 12.89443, 77.63985],
+  ['Kudlu', 12.88879, 77.65877],
+  ['Bommanahalli', 12.90243, 77.62216],
+  ['Begur', 12.87116, 77.63800],
+  ['Hulimavu', 12.87612, 77.60200],
+  ['Anjanapura', 12.85826, 77.56442],
+  ['Gottigere', 12.85463, 77.58476],
+  ['J P Nagar', 12.91224, 77.59562],
+  ['Uttarahalli', 12.90981, 77.54665],
+  ['Konanakunte', 12.88136, 77.56168],
+  // West
+  ['Kengeri', 12.92363, 77.48634],
+  ['Peenya', 13.02839, 77.52682],
+  ['Bagalakunte', 13.05680, 77.49878],
+  ['Sunkadakatte', 12.99785, 77.50105],
+  ['Herohalli', 12.98929, 77.49167],
+  ['Nagarabhavi', 12.95946, 77.51768],
+  ['Rajarajeshwari Nagar', 12.91416, 77.52160],
+  ['Vijayanagar', 12.97241, 77.54830],
+  ['Basaveshwara Nagar', 12.99153, 77.54249],
+  ['Hemmigepura', 12.88045, 77.51178],
+  // Central
+  ['Malleswaram', 13.01443, 77.56163],
+  ['Ulsoor', 12.97985, 77.61919],
+  ['Chickpete', 12.97048, 77.57729],
+  ['Basavanagudi', 12.93730, 77.56886],
+  ['Jayamahal', 12.99651, 77.59921],
+  ['Domlur', 12.96365, 77.63632],
+  ['Shanthi Nagar', 12.95559, 77.59933],
+];
