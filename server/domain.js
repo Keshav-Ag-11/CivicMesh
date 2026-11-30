@@ -36,7 +36,7 @@ export function extract(text) {
   /^[0-9]+$/.test(duration) && Number(duration)<=3650 ? Number(duration) : null;
  const matches = locations.filter(({name})=>placeAliases[name]?.test(normalized));
  const location = matches.length===1 ? matches[0].name : null;
- const blocked = /ಮುಚ್ಚಿ|ತಡೆ|बंद|जाम|\b(?:blocked|blocking|blockage|band hai|jaam)\b/i.test(text);
+ const blocked = /ಮುಚ್ಚಿ|ತಡೆ|बंद|जाम|\b(?:blocked|blocking|blockage|block\s+a?agide|band hai|jaam)\b/i.test(text);
  const language = /[\u0C80-\u0CFF]|\b(?:charandi|dina)\b/u.test(normalized) ? 'kn-IN'
   : /[\u0900-\u097F]|\b(?:naali|nali|gaddh?[ae]|kachra|bijli|din se|band hai)\b/u.test(normalized) ? 'hi-IN'
     : 'en-IN';

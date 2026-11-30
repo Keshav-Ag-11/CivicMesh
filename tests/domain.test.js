@@ -51,3 +51,11 @@ test('distinguishes explicit hazards, negation and unclear safety',()=>{
  assert.equal(extract('Exposed wire near the bus stop').hazard,true);
  assert.equal(extract('No danger on this side, but live wires are sparking across the road').hazard,true);
 });
+
+test('retains blocked access from the original Kannada-English demo phrase',()=>{
+ const report=extract('Namma area alli drainage block aagide, three days inda water road mele bartha ide.');
+ assert.equal(report.category,'drainage');
+ assert.equal(report.days,3);
+ assert.equal(report.blocked,true);
+ assert.equal(extract('Pothole in Koramangala 5th Block').blocked,false);
+});
