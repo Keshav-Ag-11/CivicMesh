@@ -4,6 +4,7 @@ import {trackingLanguage,trackingUpdate} from './tracking.js';
 import './style.css';
 import ReportVoice from './ReportVoice.jsx';
 import DuplicateReview from './DuplicateReview.jsx';
+import BrowserStatusSpeech from './BrowserStatusSpeech.jsx';
 
 const api=async(path,body,method='POST')=>{
  const r=await fetch('/api'+path,{method:body?method:'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
@@ -118,10 +119,11 @@ function App(){
   <p>Last stored update: {new Date(track.updated_at).toLocaleString()}</p>
   <p>Requests recorded: {track.requests}</p>
   <button onClick={()=>run(refreshTrack)}>Refresh status</button>
-  <button disabled={!cfg.speech||voice==='Speaking'} onClick={()=>speak(update.text,update.language)}>
-   {voice==='Speaking'?update.speaking:update.listen}
-  </button>
-  {cfg.speech===false&&<p role="status">{update.unavailable}</p>}
+  {cfg.speech ? (
+   <button disabled={voice==='Speaking'} onClick={()=>speak(update.text,update.language)}>
+    {voice==='Speaking'?update.speaking:update.listen}
+   </button>
+  ) : <BrowserStatusSpeech key={update.language} update={update}/>}
   <button onClick={()=>run(async()=>{await api('/track/'+token+'/requests',{kind:track.status==='Resolved'?'reopen':'escalation'});await refreshTrack();})}>{track.status==='Resolved'?'Request reopening':'Request escalation'}</button>
   <p>No government submission was made. Requests are recorded for simulated officer review.</p>
  </section>}

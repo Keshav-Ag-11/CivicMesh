@@ -6,7 +6,7 @@ const copy = {
     unknownTeam: 'Team unavailable',
     listen: 'Hear status',
     speaking: 'Speaking…',
-    unavailable: 'Voice key not set. You can read the status above.',
+    unavailable: 'This device cannot read the status aloud in this language. You can read the status above.',
     message: (status, team, deadline) =>
       `This is a simulated update. Complaint status: ${status}. Team: ${team}.${deadline ? ` Target deadline: ${deadline}.` : ''}`,
   },
@@ -17,7 +17,7 @@ const copy = {
     unknownTeam: 'ತಂಡದ ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ',
     listen: 'ದೂರಿನ ಸ್ಥಿತಿ ಕೇಳಿ',
     speaking: 'ಧ್ವನಿ ಕೇಳಿಸುತ್ತಿದೆ…',
-    unavailable: 'ಧ್ವನಿ ಸೇವೆ ಸಿದ್ಧವಾಗಿಲ್ಲ. ದೂರಿನ ಸ್ಥಿತಿಯನ್ನು ಮೇಲೆ ಓದಬಹುದು.',
+    unavailable: 'ಈ ಸಾಧನದಲ್ಲಿ ಈ ಭಾಷೆಯಲ್ಲಿ ದೂರಿನ ಸ್ಥಿತಿಯನ್ನು ಕೇಳಲು ಸಾಧ್ಯವಿಲ್ಲ. ದೂರಿನ ಸ್ಥಿತಿಯನ್ನು ಮೇಲೆ ಓದಬಹುದು.',
     message: (status, team, deadline) =>
       `ಇದು ಪ್ರಾತ್ಯಕ್ಷಿಕೆಯ ಮಾಹಿತಿ. ದೂರಿನ ಸ್ಥಿತಿ: ${status}. ತಂಡ: ${team}.${deadline ? ` ಗುರಿ ಸಮಯ: ${deadline}.` : ''}`,
   },
@@ -28,7 +28,7 @@ const copy = {
     unknownTeam: 'टीम की जानकारी उपलब्ध नहीं है',
     listen: 'शिकायत की स्थिति सुनें',
     speaking: 'आवाज़ चल रही है…',
-    unavailable: 'आवाज़ की सेवा उपलब्ध नहीं है। ऊपर शिकायत की स्थिति पढ़ें।',
+    unavailable: 'इस डिवाइस पर इस भाषा में शिकायत की स्थिति सुनना उपलब्ध नहीं है। ऊपर शिकायत की स्थिति पढ़ें।',
     message: (status, team, deadline) =>
       `यह एक डेमो अपडेट है। शिकायत की स्थिति: ${status}। टीम: ${team}।${deadline ? ` लक्ष्य समय: ${deadline}।` : ''}`,
   },
