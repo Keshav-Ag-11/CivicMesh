@@ -33,16 +33,37 @@ function App(){
  async function refreshTrack(){setTrack(await api('/track/'+token));}
  useEffect(()=>{if(page!=='tracking'||!token)return;refreshTrack().catch(e=>setError(e.message));const id=setInterval(()=>refreshTrack().catch(()=>{}),5000);return()=>clearInterval(id);},[page]);
  const [voice,setVoice]=useState('Idle'),[transcript,setTranscript]=useState(null);
- const audio=useRef(null),detectedLanguage=useRef(null);
+ const audio=useRef(null),speechRequest=useRef(null),detectedLanguage=useRef(null);
+ function stopPlayback(){
+  speechRequest.current=null;
+  audio.current?.pause();
+  setVoice('Idle');
+ }
  async function speak(text,language=lang){
- if(!cfg.speech)return;setVoice('Speaking');
- try{const r=await api('/speech/speak',{text,language});audio.current=new Audio('data:audio/wav;base64,'+r.audios[0]);audio.current.onended=()=>setVoice('Idle');await audio.current.play();}catch(e){setError(e.message);setVoice('Idle');}
+  if(!cfg.speech)return;
+  stopPlayback();
+  const request={};
+  speechRequest.current=request;
+  setVoice('Speaking');
+  try{
+   const r=await api('/speech/speak',{text,language});
+   if(speechRequest.current!==request)return;
+   audio.current=new Audio('data:audio/wav;base64,'+r.audios[0]);
+   audio.current.onended=()=>{if(speechRequest.current===request)stopPlayback();};
+   await audio.current.play();
+  }catch(e){
+   if(speechRequest.current!==request)return;
+   stopPlayback();
+   setError(e.message);
+  }
  }
  async function applyTranscript(){
  const text=(transcript??draft.description).trim();const e=await api('/extract',{text});
  const reportLanguage=explicit?lang:detectedLanguage.current||e.language;
- setDraft(d=>({...d,description:text,days:e.days||d.days,hazard:e.hazard,blocked:e.blocked,language:reportLanguage}));
- if(!explicit)setLang(reportLanguage);setTranscript(null);if(e.hazard){setError('Call 112 now');await speak('Call 112 now');}
+ setDraft(d=>({...d,description:text,days:e.days??d.days,hazard:e.hazard,blocked:e.blocked,language:reportLanguage,
+  location:e.location??d.location,confirmed:(!e.location||e.location===d.location)&&d.confirmed}));
+ setCandidates(null);
+ if(!explicit)setLang(reportLanguage);setTranscript(null);if(e.hazard){setError('Call 112 now');void speak('Call 112 now',reportLanguage);}
  setStep(1);
  }
  async function findDuplicates(){setCandidates(await api('/candidates',draft));}
@@ -66,13 +87,13 @@ function App(){
  {page==='home'&&<><section className="hero"><div className="eyebrow">YOUR NEIGHBOURHOOD. YOUR VOICE.</div><h1>Small reports.<br/><em>Shared progress.</em></h1><p>Help Bengaluru work better, one street at a time. Report a civic issue in your language and follow what happens next.</p><div className="actions"><button className="primary" onClick={()=>{setPage('report');setStep(0);}}>＋ {t.report}</button><button onClick={()=>setPage('lookup')}>{t.track} →</button></div><small>No government submission is made. This is a simulated civic service.</small></section><div className="cards"><article><b>01 · Tell us</b><p>Speak or type in Kannada, Hindi or English.</p></article><article><b>02 · Connect the dots</b><p>Confirm if neighbours reported the same issue.</p></article><article><b>03 · Stay in the loop</b><p>A private link follows your shared incident.</p></article></div></>}
  {page==='report'&&<section className="panel"><div className="eyebrow">REPORT AN ISSUE · STEP {step+1} OF 5</div><h1 className="sm">{[t.issue,t.duration,t.location,t.risk,t.summary][step]}</h1>
  {step===0&&<><ReportVoice speech={cfg.speech} language={lang} languageHint={explicit?lang:detectedLanguage.current}
-  stopPlayback={()=>{audio.current?.pause();setVoice('Idle');}}
+  stopPlayback={stopPlayback}
   onTranscript={(text,language)=>{
    detectedLanguage.current=Object.hasOwn(labels,language)?language:null;
    setTranscript(text);
   }}/>
  <label>Editable transcript / typed report<textarea value={transcript??draft.description} onChange={e=>transcript!==null?setTranscript(e.target.value):change('description',e.target.value)} placeholder="Blocked drain on Indiranagar 100 Feet Road for 4 days"/></label><button className="primary" disabled={(transcript??draft.description).trim().length<4} onClick={()=>run(applyTranscript)}>Use this text →</button></>}
- {step===1&&<><label>Duration in days<input type="number" min="0" max="3650" value={draft.days} onChange={e=>change('days',e.target.value)}/></label><button className="primary" disabled={draft.days===''||Number(draft.days)<0} onClick={()=>setStep(2)}>Next →</button></>}
+ {step===1&&<><label>Duration in days<input type="number" min="0" max="3650" value={draft.days} onChange={e=>change('days',e.target.value)}/></label><button className="primary" disabled={draft.days===''||!Number.isInteger(Number(draft.days))||Number(draft.days)<0||Number(draft.days)>3650} onClick={()=>setStep(2)}>Next →</button></>}
  {step===2&&<><p>Demo mode: choose a known Bengaluru location. Coordinates are saved only when you confirm.</p>{cfg.locations.slice(0,3).map(l=><button key={l.name} className={'location '+(draft.location===l.name?'selected':'')} onClick={()=>{change('location',l.name);change('confirmed',false);}}>{l.name}<small>{l.lat}° N, {l.lon}° E</small></button>)}<button onClick={()=>navigator.geolocation?.getCurrentPosition(pos=>{const nearest=[...cfg.locations].sort((a,b)=>Math.hypot(a.lat-pos.coords.latitude,a.lon-pos.coords.longitude)-Math.hypot(b.lat-pos.coords.latitude,b.lon-pos.coords.longitude))[0];change('location',nearest.name);change('confirmed',false);setError('Nearest seeded place suggested. Confirm only if this is the issue location.');},()=>setError('Location permission declined. Choose a seeded place.'))}>Suggest nearest place using device location</button><label><input type="checkbox" checked={draft.confirmed} onChange={e=>change('confirmed',e.target.checked)}/> I confirm this issue location</label><button className="primary" disabled={!draft.confirmed||!draft.location} onClick={()=>setStep(3)}>Next →</button></>}
  {step===3&&<><div className="actions"><button className={draft.hazard===true?'selected':''} onClick={()=>{change('hazard',true);setError('Call 112 now');speak('Call 112 now');}}>Yes · Call 112 now</button><button className={draft.hazard===false?'selected':''} onClick={()=>change('hazard',false)}>No immediate danger</button></div><label><input type="checkbox" checked={draft.blocked} onChange={e=>change('blocked',e.target.checked)}/> Access is blocked</label><button className="primary" disabled={draft.hazard===null} onClick={()=>{setStep(4);speak(`${draft.description}. ${draft.days} days. ${draft.location}. ${draft.hazard?'Call 112 now.':''} Please confirm.`);}}>Review →</button></>}
  {step===4&&<><dl>{[['Issue',draft.description,0],['Duration',draft.days+' days',1],['Location',draft.location,2],['Safety',draft.hazard?'Immediate danger':'No immediate danger',3]].map(([k,v,s])=><div key={k}><dt>{k}</dt><dd>{v} <button onClick={()=>setStep(s)}>Edit</button></dd></div>)}</dl><button onClick={()=>speak(`${draft.description}. ${draft.location}. ${draft.days} days.`)}>Speak summary</button>
