@@ -1,5 +1,6 @@
 import React,{useEffect,useState,useRef} from 'react';
 import {createRoot} from 'react-dom/client';
+import {trackingLanguage,trackingUpdate} from './tracking.js';
 import './style.css';
 const api=async(path,body,method='POST')=>{
  const r=await fetch('/api'+path,{method:body?method:'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
@@ -17,9 +18,13 @@ function App(){
  const [lang,setLang]=useState(draft.language||'en-IN'),[explicit,setExplicit]=useState(!!draft.language);
  const [step,setStep]=useState(0),[error,setError]=useState(''),[receipt,setReceipt]=useState(null),[candidates,setCandidates]=useState(null);
  const [track,setTrack]=useState(null),[link,setLink]=useState(''),[password,setPassword]=useState(''),[incidents,setIncidents]=useState([]),[filter,setFilter]=useState('All');
+ const [trackingLanguageChoice,setTrackingLanguageChoice]=useState(null);
  const [voice,setVoice]=useState('Idle'),[transcript,setTranscript]=useState(''),[failures,setFailures]=useState(0),[replay,setReplay]=useState('');
  const recorder=useRef(null),audio=useRef(null),cancelled=useRef(false),timer=useRef(null);
- const t=labels[lang];
+ const activeLanguage=page==='tracking'?trackingLanguage(track?.language,trackingLanguageChoice):lang;
+ const t=labels[activeLanguage];
+ const update=page==='tracking'&&track?trackingUpdate(track,activeLanguage):null;
+ useEffect(()=>{document.documentElement.lang=activeLanguage.slice(0,2);},[activeLanguage]);
  useEffect(()=>{api('/config').then(setCfg).catch(e=>setError(e.message));},[]);
  useEffect(()=>{localStorage.setItem('civicmesh-draft',JSON.stringify(draft));},[draft]);
  const change=(key,value)=>{setDraft(d=>({...d,[key]:value}));setCandidates(null);};
@@ -27,9 +32,9 @@ function App(){
  const token=location.pathname.split('/')[2];
  async function refreshTrack(){setTrack(await api('/track/'+token));}
  useEffect(()=>{if(page!=='tracking'||!token)return;refreshTrack().catch(e=>setError(e.message));const id=setInterval(()=>refreshTrack().catch(()=>{}),5000);return()=>clearInterval(id);},[page]);
- async function speak(text){
+ async function speak(text,language=lang){
  if(!cfg.speech)return;setVoice('Speaking');
- try{const r=await api('/speech/speak',{text,language:lang});audio.current=new Audio('data:audio/wav;base64,'+r.audios[0]);audio.current.onended=()=>setVoice('Idle');await audio.current.play();}catch(e){setError(e.message);setVoice('Idle');}
+ try{const r=await api('/speech/speak',{text,language});audio.current=new Audio('data:audio/wav;base64,'+r.audios[0]);audio.current.onended=()=>setVoice('Idle');await audio.current.play();}catch(e){setError(e.message);setVoice('Idle');}
  }
  function cancel(){cancelled.current=true;clearTimeout(timer.current);recorder.current?.state==='recording'&&recorder.current.stop();audio.current?.pause();setVoice('Idle');}
  async function record(){
@@ -65,7 +70,14 @@ function App(){
  const priority=n=>['','Low','Medium','High'][n];
  return <><header><a className="brand" href="/">◈ CivicMesh<span>BENGALURU</span></a><button onClick={()=>setPage('login')}>Officer workspace ↗</button></header>
  <main><div className="notice">ROUND 2 PROTOTYPE · All departments and submissions are simulated</div>
- <nav aria-label="Language">{[['kn-IN','ಕನ್ನಡ'],['hi-IN','हिन्दी'],['en-IN','English']].map(([v,n])=><button key={v} className={lang===v?'selected':''} onClick={()=>{setLang(v);setExplicit(true);change('language',v);document.documentElement.lang=v.slice(0,2);}}>{n}</button>)}</nav>
+ <nav aria-label="Language">
+  {[['kn-IN','ಕನ್ನಡ'],['hi-IN','हिन्दी'],['en-IN','English']].map(([v,n])=>
+    <button key={v} aria-pressed={activeLanguage===v} className={activeLanguage===v?'selected':''} onClick={()=>{
+      if(page==='tracking'){setTrackingLanguageChoice(v);return;}
+      setLang(v);setExplicit(true);change('language',v);
+    }}>{n}</button>
+  )}
+ </nav>
  {error&&<div role="alert" className="alert">{error}</div>}
  {page==='home'&&<><section className="hero"><div className="eyebrow">YOUR NEIGHBOURHOOD. YOUR VOICE.</div><h1>Small reports.<br/><em>Shared progress.</em></h1><p>Help Bengaluru work better, one street at a time. Report a civic issue in your language and follow what happens next.</p><div className="actions"><button className="primary" onClick={()=>{setPage('report');setStep(0);}}>＋ {t.report}</button><button onClick={()=>setPage('lookup')}>{t.track} →</button></div><small>No government submission is made. This is a simulated civic service.</small></section><div className="cards"><article><b>01 · Tell us</b><p>Speak or type in Kannada, Hindi or English.</p></article><article><b>02 · Connect the dots</b><p>Confirm if neighbours reported the same issue.</p></article><article><b>03 · Stay in the loop</b><p>A private link follows your shared incident.</p></article></div></>}
  {page==='report'&&<section className="panel"><div className="eyebrow">REPORT AN ISSUE · STEP {step+1} OF 5</div><h1 className="sm">{[t.issue,t.duration,t.location,t.risk,t.summary][step]}</h1>
@@ -79,7 +91,24 @@ function App(){
  {step>0&&<button className="back" onClick={()=>{setStep(step-1);setCandidates(null);}}>← Back</button>}</section>}
  {page==='receipt'&&receipt&&<section className="panel"><div className="eyebrow">SIMULATED RECEIPT</div><h1 className="sm">Your voice is on the map.</h1><p>No report was sent to the government.</p><p className="ref">{receipt.reference}</p><p>Keep this private tracking link. Anyone with it can see your report.</p><a className="button primary" href={receipt.url}>Track this complaint →</a><p><input readOnly aria-label="Private tracking link" value={location.origin+receipt.url}/></p></section>}
  {page==='lookup'&&<section className="panel"><h1 className="sm">{t.track}</h1><p>Paste the private tracking link from your simulated receipt. A reference alone cannot expose a complaint.</p><input value={link} onChange={e=>setLink(e.target.value)} placeholder="http://localhost:3000/track/…"/><button className="primary" onClick={()=>{const match=link.match(/\/track\/([a-f0-9]{64})$/);if(match)location.href='/track/'+match[1];else setError('Enter a valid private tracking link');}}>Open tracking</button></section>}
- {page==='tracking'&&track&&<section className="panel"><div className="eyebrow">SIMULATED · PRIVATE TRACKING</div><h1 className="sm">{track.status}</h1><p className="ref">{track.reference}</p><h2>{track.description}</h2><p>{track.location} · {track.department} (simulated)</p><p>Priority: {priority(track.priority)}</p><p>Demo target deadline: {new Date(track.deadline).toLocaleString()}</p><p>Last stored update: {new Date(track.updated_at).toLocaleString()}</p><p>Requests recorded: {track.requests}</p><button onClick={()=>run(refreshTrack)}>Refresh status</button><button onClick={()=>speak(`Simulated status: ${track.status}. ${track.department}. Deadline ${new Date(track.deadline).toLocaleString()}`)}>Speak stored status</button><button onClick={()=>run(async()=>{await api('/track/'+token+'/requests',{kind:track.status==='Resolved'?'reopen':'escalation'});await refreshTrack();})}>{track.status==='Resolved'?'Request reopening':'Request escalation'}</button><p>No government submission was made. Requests are recorded for simulated officer review.</p></section>}
+ {page==='tracking'&&update&&<section className="panel">
+  <div className="eyebrow">SIMULATED · PRIVATE TRACKING</div>
+  <h1 className="sm">{update.status}</h1>
+  <p className="ref">{track.reference}</p>
+  <h2>{track.description}</h2>
+  <p>{track.location} · {update.team} (simulated)</p>
+  <p>Priority: {priority(track.priority)}</p>
+  {update.deadline&&<p>Demo target deadline (IST): {update.deadline}</p>}
+  <p>Last stored update: {new Date(track.updated_at).toLocaleString()}</p>
+  <p>Requests recorded: {track.requests}</p>
+  <button onClick={()=>run(refreshTrack)}>Refresh status</button>
+  <button disabled={!cfg.speech||voice==='Speaking'} onClick={()=>speak(update.text,update.language)}>
+   {voice==='Speaking'?update.speaking:update.listen}
+  </button>
+  {cfg.speech===false&&<p role="status">{update.unavailable}</p>}
+  <button onClick={()=>run(async()=>{await api('/track/'+token+'/requests',{kind:track.status==='Resolved'?'reopen':'escalation'});await refreshTrack();})}>{track.status==='Resolved'?'Request reopening':'Request escalation'}</button>
+  <p>No government submission was made. Requests are recorded for simulated officer review.</p>
+ </section>}
  {page==='login'&&<section className="panel"><h1 className="sm">Officer sign-in</h1>{cfg.demo&&<p>Local demo password: <code>civicmesh-demo</code></p>}<form onSubmit={e=>{e.preventDefault();run(async()=>{await api('/login',{password});await officers();});}}><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="primary">Sign in</button></form></section>}
  {page==='officer'&&<section><h1 className="sm">Bengaluru incident desk</h1><p>Simulated departments · Safety priority first, then stored deadline</p><div className="map" aria-label="Schematic Bengaluru location map">{cfg.locations.map((l,i)=><div key={l.name} style={{left:10+i*28+'%',top:20+(i%2)*35+'%'}}>📍<b>{l.name}</b><small>{l.lat}, {l.lon}</small></div>)}<span>SCHEMATIC · NOT TO SCALE</span></div><div className="actions"><select aria-label="Department filter" value={filter} onChange={e=>setFilter(e.target.value)}>{['All','Drainage','Roads','Solid Waste','Electrical','Manual Review'].map(x=><option key={x}>{x}</option>)}</select><button onClick={()=>run(officers)}>Refresh queue</button></div><div className="queue">{incidents.filter(i=>filter==='All'||i.department===filter).map(i=><article key={i.id}><span className={'badge p'+i.priority}>{priority(i.priority)}</span><h2>{i.description}</h2><p>{i.location} · {i.complaints} complaints · {i.requests} resident requests</p><small>{i.id}</small><p>Target: {new Date(i.deadline).toLocaleString()}</p>{i.review&&<p className="alert">Uncertain duplicate: compare nearby incidents and mark reviewed.</p>}<label>Status<select value={i.status} onChange={e=>setIncidents(all=>all.map(x=>x.id===i.id?{...x,status:e.target.value}:x))}>{['Submitted','Assigned','In Progress','Resolved'].map(s=><option key={s}>{s}</option>)}</select></label><label>Department<select value={i.department} onChange={e=>setIncidents(all=>all.map(x=>x.id===i.id?{...x,department:e.target.value}:x))}>{['Drainage','Roads','Solid Waste','Electrical','Manual Review'].map(s=><option key={s}>{s}</option>)}</select></label><label><input type="checkbox" checked={!i.review} onChange={e=>setIncidents(all=>all.map(x=>x.id===i.id?{...x,review:!e.target.checked}:x))}/> Duplicate review complete</label><button onClick={()=>run(async()=>{await api('/officer/'+i.id,{status:i.status,department:i.department,review:i.review},'PATCH');await officers();})}>Save incident</button></article>)}</div></section>}
  </main><footer>CivicMesh / Built for the people of Bengaluru <span>Simulated hackathon prototype</span></footer></>;
