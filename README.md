@@ -45,7 +45,7 @@ Integration reviewed against official docs on 2026-11-30:
 - https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api
 - https://docs.sarvam.ai/api-reference/text-to-speech/convert
 
-A private tracking link opens in the complaint's saved language. The language selector changes the displayed status and team and the spoken tracking update for that page. Audio is processed in memory and sent to Sarvam only when recording is enabled; local replay URLs are browser-local. Typed report text and its extracted fields remain in localStorage until submission; use a private device. See VERIFICATION.md for the speech checks.
+A private tracking link opens in the complaint's saved language. The language selector changes the displayed status and team and the spoken tracking update for that page. Without Sarvam, **Hear status** uses a matching on-device voice when the browser exposes one. The translated status stays readable on devices without a matching local voice. Audio is processed in memory and sent to Sarvam only when recording is enabled; local replay URLs are browser-local. Typed report text and its extracted fields remain in localStorage until submission; use a private device. See VERIFICATION.md for the speech checks.
 
 Guided reporting speaks prompts and opens the microphone after each turn. It uses Sarvam for playback when configured and a matching on-device voice when available. Without a matching voice, the question stays visible and the form remains available. Browser speech recognition and installed voices vary by device and language. Rehearse live audio on the device you plan to use.
 

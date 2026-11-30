@@ -4,6 +4,7 @@ import {trackingLanguage,trackingUpdate} from './tracking.js';
 import './style.css';
 import ReportVoice from './ReportVoice.jsx';
 import DuplicateReview from './DuplicateReview.jsx';
+import BrowserStatusSpeech from './BrowserStatusSpeech.jsx';
 import GuidedReport from './GuidedReport.jsx';
 import {voiceCopy} from './voiceGuide.js';
 import {useSpeechOutput} from './useSpeechOutput.js';
@@ -146,10 +147,11 @@ function App(){
   <p>Last stored update: {new Date(track.updated_at).toLocaleString()}</p>
   <p>Requests recorded: {track.requests}</p>
   <button onClick={()=>run(refreshTrack)}>Refresh status</button>
-  <button disabled={!cfg.speech||speaking} onClick={()=>speak(update.text,update.language,true)}>
-   {speaking?update.speaking:update.listen}
-  </button>
-  {cfg.speech===false&&<p role="status">{update.unavailable}</p>}
+  {cfg.speech ? (
+   <button disabled={speaking} onClick={()=>speak(update.text,update.language,true)}>
+    {speaking?update.speaking:update.listen}
+   </button>
+  ) : <BrowserStatusSpeech key={update.language} update={update}/>}
   <button onClick={()=>run(async()=>{await api('/track/'+token+'/requests',{kind:track.status==='Resolved'?'reopen':'escalation'});await refreshTrack();})}>{track.status==='Resolved'?'Request reopening':'Request escalation'}</button>
   <p>No government submission was made. Requests are recorded for simulated officer review.</p>
  </section>}
