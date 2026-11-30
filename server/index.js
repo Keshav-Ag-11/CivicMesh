@@ -100,7 +100,9 @@ async function sarvam(endpoint,body,json=false){
 }
 app.post('/api/speech/transcribe',upload.single('audio'),async(req,res)=>{
  if(!req.file)throw Error('No audio received');
- const f=new FormData();f.set('file',new Blob([req.file.buffer],{type:req.file.mimetype}),'recording.webm');f.set('model','saaras:v4');f.set('mode','codemix');
+ const extension={'audio/webm':'webm','audio/mp4':'mp4','audio/ogg':'ogg','audio/wav':'wav'}[req.file.mimetype.split(';')[0]];
+ if(!extension)throw Error('Unsupported audio format. Type your report instead.');
+ const f=new FormData();f.set('file',new Blob([req.file.buffer],{type:req.file.mimetype}),'recording.'+extension);f.set('model','saaras:v4');f.set('mode','codemix');
  if(['kn-IN','hi-IN','en-IN'].includes(req.body.language))f.set('language_code',req.body.language);
  res.json(await sarvam('speech-to-text',f));
 });
