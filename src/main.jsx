@@ -2,6 +2,8 @@ import React,{useEffect,useState,useRef} from 'react';
 import {createRoot} from 'react-dom/client';
 import {trackingLanguage,trackingUpdate} from './tracking.js';
 import './style.css';
+import ReportVoice from './ReportVoice.jsx';
+
 const api=async(path,body,method='POST')=>{
  const r=await fetch('/api'+path,{method:body?method:'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
  const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j;
@@ -19,8 +21,6 @@ function App(){
  const [step,setStep]=useState(0),[error,setError]=useState(''),[receipt,setReceipt]=useState(null),[candidates,setCandidates]=useState(null);
  const [track,setTrack]=useState(null),[link,setLink]=useState(''),[password,setPassword]=useState(''),[incidents,setIncidents]=useState([]),[filter,setFilter]=useState('All');
  const [trackingLanguageChoice,setTrackingLanguageChoice]=useState(null);
- const [voice,setVoice]=useState('Idle'),[transcript,setTranscript]=useState(''),[failures,setFailures]=useState(0),[replay,setReplay]=useState('');
- const recorder=useRef(null),audio=useRef(null),cancelled=useRef(false),timer=useRef(null);
  const activeLanguage=page==='tracking'?trackingLanguage(track?.language,trackingLanguageChoice):lang;
  const t=labels[activeLanguage];
  const update=page==='tracking'&&track?trackingUpdate(track,activeLanguage):null;
@@ -32,39 +32,23 @@ function App(){
  const token=location.pathname.split('/')[2];
  async function refreshTrack(){setTrack(await api('/track/'+token));}
  useEffect(()=>{if(page!=='tracking'||!token)return;refreshTrack().catch(e=>setError(e.message));const id=setInterval(()=>refreshTrack().catch(()=>{}),5000);return()=>clearInterval(id);},[page]);
+ const [voice,setVoice]=useState('Idle'),[transcript,setTranscript]=useState(null);
+ const audio=useRef(null),detectedLanguage=useRef(null);
  async function speak(text,language=lang){
  if(!cfg.speech)return;setVoice('Speaking');
  try{const r=await api('/speech/speak',{text,language});audio.current=new Audio('data:audio/wav;base64,'+r.audios[0]);audio.current.onended=()=>setVoice('Idle');await audio.current.play();}catch(e){setError(e.message);setVoice('Idle');}
  }
- function cancel(){cancelled.current=true;clearTimeout(timer.current);recorder.current?.state==='recording'&&recorder.current.stop();audio.current?.pause();setVoice('Idle');}
- async function record(){
- if(!cfg.speech){setError('Sarvam key not set. Type your report below.');return;}
- try{
- cancelled.current=false;const stream=await navigator.mediaDevices.getUserMedia({audio:true});
- const rec=new MediaRecorder(stream);recorder.current=rec;const chunks=[];
- rec.ondataavailable=e=>chunks.push(e.data);
- rec.onstop=async()=>{
- stream.getTracks().forEach(t=>t.stop());clearTimeout(timer.current);if(cancelled.current)return;
- setVoice('Processing');const blob=new Blob(chunks,{type:rec.mimeType});setReplay(old=>{if(old)URL.revokeObjectURL(old);return URL.createObjectURL(blob);});
- try{
- const form=new FormData();form.append('audio',blob,'recording.webm');if(explicit||draft.language)form.append('language',draft.language||lang);
- const r=await fetch('/api/speech/transcribe',{method:'POST',body:form});const j=await r.json();if(!r.ok||!j.transcript?.trim())throw Error(j.error||'No speech recognised. Try again or type.');
- setTranscript(j.transcript);if(!explicit&&labels[j.language_code]){setLang(j.language_code);change('language',j.language_code);}setFailures(0);
- }catch(e){setFailures(n=>n+1);setError(e.message);}finally{setVoice('Idle');}
- };
- rec.start();setVoice('Listening');timer.current=setTimeout(()=>rec.state==='recording'&&rec.stop(),29000);
- }catch(e){setFailures(n=>n+1);setError('Microphone unavailable. Your draft is saved; type below.');}
- }
  async function applyTranscript(){
- const text=transcript||draft.description;const e=await api('/extract',{text});
- setDraft(d=>({...d,description:text,days:e.days||d.days,hazard:e.hazard,blocked:e.blocked,language:explicit?lang:e.language}));
- if(!explicit)setLang(e.language);setTranscript('');if(e.hazard){setError('Call 112 now');await speak('Call 112 now');}
+ const text=(transcript??draft.description).trim();const e=await api('/extract',{text});
+ const reportLanguage=explicit?lang:detectedLanguage.current||e.language;
+ setDraft(d=>({...d,description:text,days:e.days||d.days,hazard:e.hazard,blocked:e.blocked,language:reportLanguage}));
+ if(!explicit)setLang(reportLanguage);setTranscript(null);if(e.hazard){setError('Call 112 now');await speak('Call 112 now');}
  setStep(1);
  }
  async function findDuplicates(){setCandidates(await api('/candidates',draft));}
  async function submit(answer,incident){
  const r=await api('/complaints',{...draft,days:Number(draft.days),language:lang,duplicate:answer,incident});
- setReceipt(r);localStorage.removeItem('civicmesh-draft');setDraft(blank());setPage('receipt');
+ setReceipt(r);detectedLanguage.current=null;localStorage.removeItem('civicmesh-draft');setDraft(blank());setPage('receipt');
  }
  async function officers(){setIncidents(await api('/officer'));setPage('officer');}
  const priority=n=>['','Low','Medium','High'][n];
@@ -81,8 +65,13 @@ function App(){
  {error&&<div role="alert" className="alert">{error}</div>}
  {page==='home'&&<><section className="hero"><div className="eyebrow">YOUR NEIGHBOURHOOD. YOUR VOICE.</div><h1>Small reports.<br/><em>Shared progress.</em></h1><p>Help Bengaluru work better, one street at a time. Report a civic issue in your language and follow what happens next.</p><div className="actions"><button className="primary" onClick={()=>{setPage('report');setStep(0);}}>＋ {t.report}</button><button onClick={()=>setPage('lookup')}>{t.track} →</button></div><small>No government submission is made. This is a simulated civic service.</small></section><div className="cards"><article><b>01 · Tell us</b><p>Speak or type in Kannada, Hindi or English.</p></article><article><b>02 · Connect the dots</b><p>Confirm if neighbours reported the same issue.</p></article><article><b>03 · Stay in the loop</b><p>A private link follows your shared incident.</p></article></div></>}
  {page==='report'&&<section className="panel"><div className="eyebrow">REPORT AN ISSUE · STEP {step+1} OF 5</div><h1 className="sm">{[t.issue,t.duration,t.location,t.risk,t.summary][step]}</h1>
- {step===0&&<><p>{cfg.speech?'Sarvam speech available':'Sarvam key not set · text reporting is ready'}</p><div className="actions"><button onClick={()=>run(record)} disabled={voice!=='Idle'}>🎙 Start recording</button><button disabled={voice!=='Listening'} onClick={()=>recorder.current?.stop()}>Stop</button><button onClick={cancel}>Cancel audio</button><span aria-live="polite">{voice}</span></div>{replay&&<audio controls src={replay}/>} {failures>=2&&<p>Try the typed alternative below, then choose a location from the demo map list.</p>}
- <label>Editable transcript / typed report<textarea value={transcript||draft.description} onChange={e=>transcript?setTranscript(e.target.value):change('description',e.target.value)} placeholder="Blocked drain on Indiranagar 100 Feet Road for 4 days"/></label><button className="primary" disabled={(transcript||draft.description).trim().length<4} onClick={()=>run(applyTranscript)}>Use this text →</button></>}
+ {step===0&&<><ReportVoice speech={cfg.speech} language={lang} languageHint={explicit?lang:detectedLanguage.current}
+  stopPlayback={()=>{audio.current?.pause();setVoice('Idle');}}
+  onTranscript={(text,language)=>{
+   detectedLanguage.current=Object.hasOwn(labels,language)?language:null;
+   setTranscript(text);
+  }}/>
+ <label>Editable transcript / typed report<textarea value={transcript??draft.description} onChange={e=>transcript!==null?setTranscript(e.target.value):change('description',e.target.value)} placeholder="Blocked drain on Indiranagar 100 Feet Road for 4 days"/></label><button className="primary" disabled={(transcript??draft.description).trim().length<4} onClick={()=>run(applyTranscript)}>Use this text →</button></>}
  {step===1&&<><label>Duration in days<input type="number" min="0" max="3650" value={draft.days} onChange={e=>change('days',e.target.value)}/></label><button className="primary" disabled={draft.days===''||Number(draft.days)<0} onClick={()=>setStep(2)}>Next →</button></>}
  {step===2&&<><p>Demo mode: choose a known Bengaluru location. Coordinates are saved only when you confirm.</p>{cfg.locations.slice(0,3).map(l=><button key={l.name} className={'location '+(draft.location===l.name?'selected':'')} onClick={()=>{change('location',l.name);change('confirmed',false);}}>{l.name}<small>{l.lat}° N, {l.lon}° E</small></button>)}<button onClick={()=>navigator.geolocation?.getCurrentPosition(pos=>{const nearest=[...cfg.locations].sort((a,b)=>Math.hypot(a.lat-pos.coords.latitude,a.lon-pos.coords.longitude)-Math.hypot(b.lat-pos.coords.latitude,b.lon-pos.coords.longitude))[0];change('location',nearest.name);change('confirmed',false);setError('Nearest seeded place suggested. Confirm only if this is the issue location.');},()=>setError('Location permission declined. Choose a seeded place.'))}>Suggest nearest place using device location</button><label><input type="checkbox" checked={draft.confirmed} onChange={e=>change('confirmed',e.target.checked)}/> I confirm this issue location</label><button className="primary" disabled={!draft.confirmed||!draft.location} onClick={()=>setStep(3)}>Next →</button></>}
  {step===3&&<><div className="actions"><button className={draft.hazard===true?'selected':''} onClick={()=>{change('hazard',true);setError('Call 112 now');speak('Call 112 now');}}>Yes · Call 112 now</button><button className={draft.hazard===false?'selected':''} onClick={()=>change('hazard',false)}>No immediate danger</button></div><label><input type="checkbox" checked={draft.blocked} onChange={e=>change('blocked',e.target.checked)}/> Access is blocked</label><button className="primary" disabled={draft.hazard===null} onClick={()=>{setStep(4);speak(`${draft.description}. ${draft.days} days. ${draft.location}. ${draft.hazard?'Call 112 now.':''} Please confirm.`);}}>Review →</button></>}
