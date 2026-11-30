@@ -1,0 +1,132 @@
+.incident-map-section {
+  margin: 22px 0 28px;
+}
+
+.incident-map-toolbar,
+.incident-map-controls,
+.incident-map-modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.incident-map-toolbar {
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.incident-map-toolbar h2 {
+  margin: 0 0 4px;
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+
+.incident-map-toolbar p,
+.incident-map-note {
+  margin: 0;
+  color: #4c665c;
+  font-size: 0.9rem;
+}
+
+.incident-map-controls {
+  gap: 9px;
+}
+
+.incident-map-controls button {
+  margin: 0;
+  padding-inline: 12px;
+  font-size: 0.9rem;
+}
+
+.incident-map-modes button:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.incident-map-modes button:last-child {
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.incident-map-modes button[aria-pressed='true'] {
+  position: relative;
+  background: #205b46;
+  color: #fff;
+  border-color: #205b46;
+}
+
+.incident-map-canvas {
+  height: clamp(320px, 49vw, 480px);
+  isolation: isolate;
+  background: #e3eadf;
+  border: 1px solid #b8cbc0;
+  border-radius: 14px;
+  font: inherit;
+}
+
+.incident-map-canvas .leaflet-popup-content {
+  overflow-wrap: anywhere;
+}
+
+.incident-map-popup h3 {
+  margin: 0 0 5px;
+  font-size: 1rem;
+}
+
+.incident-map-popup ul {
+  margin: 12px 0;
+  padding-left: 17px;
+}
+
+.incident-map-popup li + li {
+  margin-top: 8px;
+}
+
+.incident-map-popup li span {
+  display: block;
+}
+
+.incident-map-pin,
+.incident-map-legend span {
+  border-radius: 50%;
+}
+
+.incident-map-pin {
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  color: #fff;
+  box-shadow: 0 1px 4px #183a3470;
+  font: 700 12px/1 system-ui, sans-serif;
+}
+
+.incident-map-priority-1 { background: #286c52; }
+.incident-map-priority-2 { background: #825b14; }
+.incident-map-priority-3 { background: #a13834; }
+
+.incident-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  font-size: 0.875rem;
+}
+
+.incident-map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.incident-map-legend span {
+  width: 12px;
+  height: 12px;
+}
+
+.incident-map-note {
+  margin-top: 10px;
+}

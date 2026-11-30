@@ -23,7 +23,9 @@ For a guided voice walkthrough, choose a language and select **Start voice repor
 3. Report `pothole` at that location. The drain cannot appear because categories differ. Choose **Submit report** when there is no match. On a matching drain, **Report separately** creates its own incident and **I’m not sure, send for review** files it separately for officer review.
 4. Report `Exposed wire`, duration 0, same location, mark immediate danger. The UI shows **Call 112 now**. Submit separately. Sign in as officer: High incidents precede Medium and Low regardless of complaint count. Filter Drainage, find the original `Blocked drain for 4 days`, set In Progress and Save. Open the first private link: stored status updates within five seconds or via Refresh. Escalation/reopen buttons record requests for officer review.
 
-No resident account registration is needed; complaint registration issues a private 256-bit token. Reference numbers alone cannot retrieve a report. Keep tracking links private. The schematic map is a seeded location view, not live geocoding.
+No resident account registration is needed; complaint registration issues a private 256-bit token. Reference numbers alone cannot retrieve a report. Keep tracking links private.
+
+The officer workspace plots stored incident coordinates on OpenStreetMap. Switch between priority pins and a weighted heatmap. The department filter and **Refresh queue** apply to both the map and the queue. Street tiles need internet access and require no API key. The map uses synthetic incident data and does not perform address geocoding. See the [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/).
 
 ## Implementation
 
@@ -68,7 +70,7 @@ For frontend development run `npm run dev`; Vite proxies `/api` to port 3000. St
 
 ## Scope and next steps
 
-This is a prototype with keyword extraction, fixed places, a schematic map and deterministic vectors. It has no government integration, real notification delivery, live geocoding or learned embeddings. Officer review can clear uncertain flags and correct routing; it does not merge incidents. Escalation/reopen requests are stored, and officers decide the status change. Sarvam speech is optional. Browser speech recognition depends on browser and language availability. Before a real pilot: validate translations, evaluate configured multilingual vectors, add audit history, durable sessions, stronger abuse controls, privacy/retention policies and actual municipal authorization.
+This is a prototype with keyword extraction, fixed reporting locations and deterministic vectors. It has no government integration, real notification delivery, live geocoding or learned embeddings. Officer review can clear uncertain flags and correct routing; it does not merge incidents. Escalation/reopen requests are stored, and officers decide the status change. Sarvam speech is optional. Browser speech recognition depends on browser and language availability. Before a real pilot: validate translations, evaluate configured multilingual vectors, add audit history, durable sessions, stronger abuse controls, privacy/retention policies and actual municipal authorization.
 
 Planned research: 10-15 resident usability sessions, then a one-ward pilot with about 100 residents and 3-5 municipal staff. These are plans, not completed studies. See the pitch deck and DEMO_SCRIPT.md. Recording, YouTube upload, public publishing and deployment remain with the team.
 

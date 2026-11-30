@@ -1,4 +1,4 @@
-import React,{useEffect,useState,useRef} from 'react';
+import React,{lazy,Suspense,useEffect,useMemo,useState,useRef} from 'react';
 import {createRoot} from 'react-dom/client';
 import {trackingLanguage,trackingUpdate} from './tracking.js';
 import './style.css';
@@ -8,6 +8,8 @@ import BrowserStatusSpeech from './BrowserStatusSpeech.jsx';
 import GuidedReport from './GuidedReport.jsx';
 import {voiceCopy} from './voiceGuide.js';
 import {useSpeechOutput} from './useSpeechOutput.js';
+
+const IncidentMap=lazy(()=>import('./IncidentMap.jsx'));
 
 const api=async(path,body,method='POST',signal)=>{
  const r=await fetch('/api'+path,{method:body?method:'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,signal});
@@ -26,6 +28,7 @@ function App(){
  const [step,setStep]=useState(0),[error,setError]=useState(''),[receipt,setReceipt]=useState(null),[candidates,setCandidates]=useState(null);
  const [editingFromReview,setEditingFromReview]=useState(false);
  const [track,setTrack]=useState(null),[link,setLink]=useState(''),[password,setPassword]=useState(''),[incidents,setIncidents]=useState([]),[filter,setFilter]=useState('All');
+ const visibleIncidents=useMemo(()=>incidents.filter(incident=>filter==='All'||incident.department===filter),[filter,incidents]);
  const [trackingLanguageChoice,setTrackingLanguageChoice]=useState(null);
  const activeLanguage=page==='tracking'?trackingLanguage(track?.language,trackingLanguageChoice):lang;
  const t=labels[activeLanguage];
@@ -156,7 +159,35 @@ function App(){
   <p>No government submission was made. Requests are recorded for simulated officer review.</p>
  </section>}
  {page==='login'&&<section className="panel"><h1 className="sm">Officer sign-in</h1>{cfg.demo&&<p>Local demo password: <code>civicmesh-demo</code></p>}<form onSubmit={e=>{e.preventDefault();run(async()=>{await api('/login',{password});await officers();});}}><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="primary">Sign in</button></form></section>}
- {page==='officer'&&<section><h1 className="sm">Bengaluru incident desk</h1><p>Simulated departments · Safety priority first, then stored deadline</p><div className="map" aria-label="Schematic Bengaluru location map">{cfg.locations.map((l,i)=><div key={l.name} style={{left:10+i*28+'%',top:20+(i%2)*35+'%'}}>📍<b>{l.name}</b><small>{l.lat}, {l.lon}</small></div>)}<span>SCHEMATIC · NOT TO SCALE</span></div><div className="actions"><select aria-label="Department filter" value={filter} onChange={e=>setFilter(e.target.value)}>{['All','Drainage','Roads','Solid Waste','Electrical','Manual Review'].map(x=><option key={x}>{x}</option>)}</select><button onClick={()=>run(officers)}>Refresh queue</button></div><div className="queue">{incidents.filter(i=>filter==='All'||i.department===filter).map(i=><article key={i.id}><span className={'badge p'+i.priority}>{priority(i.priority)}</span><h2>{i.description}</h2><p>{i.location} · {i.complaints} complaints · {i.requests} resident requests</p><small>{i.id}</small><p>Target: {new Date(i.deadline).toLocaleString()}</p>{i.review&&<p className="alert">Uncertain duplicate: compare nearby incidents and mark reviewed.</p>}<label>Status<select value={i.status} onChange={e=>setIncidents(all=>all.map(x=>x.id===i.id?{...x,status:e.target.value}:x))}>{['Submitted','Assigned','In Progress','Resolved'].map(s=><option key={s}>{s}</option>)}</select></label><label>Department<select value={i.department} onChange={e=>setIncidents(all=>all.map(x=>x.id===i.id?{...x,department:e.target.value}:x))}>{['Drainage','Roads','Solid Waste','Electrical','Manual Review'].map(s=><option key={s}>{s}</option>)}</select></label><label><input type="checkbox" checked={!i.review} onChange={e=>setIncidents(all=>all.map(x=>x.id===i.id?{...x,review:!e.target.checked}:x))}/> Duplicate review complete</label><button onClick={()=>run(async()=>{await api('/officer/'+i.id,{status:i.status,department:i.department,review:i.review},'PATCH');await officers();})}>Save incident</button></article>)}</div></section>}
+ {page==='officer'&&<section>
+  <h1 className="sm">Bengaluru incident desk</h1>
+  <p>Simulated departments · Safety priority first, then stored deadline</p>
+  <div className="actions">
+   <select aria-label="Department filter" value={filter} onChange={e=>setFilter(e.target.value)}>
+    {['All','Drainage','Roads','Solid Waste','Electrical','Manual Review'].map(x=><option key={x}>{x}</option>)}
+   </select>
+   <button onClick={()=>run(officers)}>Refresh queue</button>
+  </div>
+  <Suspense fallback={<p role="status">Loading incident map…</p>}>
+   <IncidentMap incidents={visibleIncidents}/>
+  </Suspense>
+  <div className="queue">{visibleIncidents.map(i=><article key={i.id}>
+   <span className={'badge p'+i.priority}>{priority(i.priority)}</span>
+   <h2>{i.description}</h2>
+   <p>{i.location} · {i.complaints} complaints · {i.requests} resident requests</p>
+   <small>{i.id}</small>
+   <p>Target: {new Date(i.deadline).toLocaleString()}</p>
+   {i.review&&<p className="alert">Uncertain duplicate: compare nearby incidents and mark reviewed.</p>}
+   <label>Status<select value={i.status} onChange={e=>setIncidents(all=>all.map(x=>x.id===i.id?{...x,status:e.target.value}:x))}>
+    {['Submitted','Assigned','In Progress','Resolved'].map(s=><option key={s}>{s}</option>)}
+   </select></label>
+   <label>Department<select value={i.department} onChange={e=>setIncidents(all=>all.map(x=>x.id===i.id?{...x,department:e.target.value}:x))}>
+    {['Drainage','Roads','Solid Waste','Electrical','Manual Review'].map(s=><option key={s}>{s}</option>)}
+   </select></label>
+   <label><input type="checkbox" checked={!i.review} onChange={e=>setIncidents(all=>all.map(x=>x.id===i.id?{...x,review:!e.target.checked}:x))}/> Duplicate review complete</label>
+   <button onClick={()=>run(async()=>{await api('/officer/'+i.id,{status:i.status,department:i.department,review:i.review},'PATCH');await officers();})}>Save incident</button>
+  </article>)}</div>
+ </section>}
  </main><footer>CivicMesh / Built for the people of Bengaluru <span>Simulated hackathon prototype</span></footer></>;
 }
 createRoot(document.getElementById('root')).render(<App/>);

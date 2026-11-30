@@ -8,7 +8,7 @@ Start with **Start voice report** after testing microphone input and spoken prom
 
 1:10-1:35 - Report a pothole at the same place and choose separate. Show an exposed-wire report and the Call 112 now message. "A nearby pothole remains separate. Safety hazards rank High; complaint volume never outranks safety."
 
-1:35-2:10 - Sign in with local demo password. Show the schematic map, department filter, High queue and uncertain review flag. Change original drain to In Progress and save. "Officers can review uncertain matches, correct routing and update shared status."
+1:35-2:10 - Sign in with the local demo password. Show the OpenStreetMap pins, heatmap, department filter and High queue. Change the original drain to In Progress and save. "Officers can review uncertain matches, correct routing and update shared status."
 
 2:10-2:35 - Return to the original private tracking page, refresh and show In Progress and the stored deadline. Show escalation request. "Residents see stored status through an unguessable link. Requests for escalation and reopening enter the simulated staff workflow."
 
