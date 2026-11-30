@@ -17,12 +17,13 @@ const labels={
  'kn-IN':{report:'ಸಮಸ್ಯೆ ವರದಿ ಮಾಡಿ',track:'ದೂರು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ',issue:'ಸಮಸ್ಯೆಯನ್ನು ವಿವರಿಸಿ',duration:'ಎಷ್ಟು ದಿನಗಳಿಂದ ಇದೆ?',location:'ಸಮಸ್ಯೆ ಎಲ್ಲಿದೆ?',risk:'ತಕ್ಷಣದ ಅಪಾಯವಿದೆಯೇ?',summary:'ವರದಿಯನ್ನು ಪರಿಶೀಲಿಸಿ',submit:'ದೃಢೀಕರಿಸಿ ಸಲ್ಲಿಸಿ'},
  'hi-IN':{report:'समस्या दर्ज करें',track:'शिकायत देखें',issue:'समस्या बताएं',duration:'कितने दिनों से है?',location:'समस्या कहाँ है?',risk:'क्या तत्काल खतरा है?',summary:'अपनी रिपोर्ट जाँचें',submit:'पुष्टि करके भेजें'}
 };
-const blank=()=>({description:'',days:'',location:'',confirmed:false,hazard:null,blocked:false,language:'',key:crypto.randomUUID()});
+const blank=()=>({description:'',days:'',location:'',confirmed:false,hazard:null,safetyConfirmed:false,blocked:false,language:'',key:crypto.randomUUID()});
 function App(){
  const [cfg,setCfg]=useState({locations:[]}),[page,setPage]=useState(location.pathname.startsWith('/track/')?'tracking':'home');
  const [draft,setDraft]=useState(()=>{try{return JSON.parse(localStorage.getItem('civicmesh-draft'))||blank();}catch{return blank();}});
  const [lang,setLang]=useState(draft.language||'en-IN'),[explicit,setExplicit]=useState(!!draft.language);
  const [step,setStep]=useState(0),[error,setError]=useState(''),[receipt,setReceipt]=useState(null),[candidates,setCandidates]=useState(null);
+ const [editingFromReview,setEditingFromReview]=useState(false);
  const [track,setTrack]=useState(null),[link,setLink]=useState(''),[password,setPassword]=useState(''),[incidents,setIncidents]=useState([]),[filter,setFilter]=useState('All');
  const [trackingLanguageChoice,setTrackingLanguageChoice]=useState(null);
  const activeLanguage=page==='tracking'?trackingLanguage(track?.language,trackingLanguageChoice):lang;
@@ -53,11 +54,30 @@ function App(){
  async function applyTranscript(){
  const text=(transcript??draft.description).trim();const e=await api('/extract',{text});
  const reportLanguage=explicit?lang:detectedLanguage.current||e.language;
- setDraft(d=>({...d,description:text,days:e.days??d.days,hazard:e.hazard,blocked:e.blocked,language:reportLanguage,
+ setDraft(d=>({...d,description:text,days:e.days??d.days,hazard:null,safetyConfirmed:false,blocked:e.blocked,language:reportLanguage,
   location:e.location??d.location,confirmed:(!e.location||e.location===d.location)&&d.confirmed}));
  setCandidates(null);
  if(!explicit)setLang(reportLanguage);setTranscript(null);if(e.hazard){setError('Call 112 now');void speak('Call 112 now',reportLanguage);}
  setStep(1);
+ }
+ function confirmSafety(hazard){
+  setDraft(d=>({...d,hazard,safetyConfirmed:true}));
+  setCandidates(null);
+  setError(hazard?'Call 112 now':'');
+  if(hazard)void speak('Call 112 now');
+  else stopPlayback();
+ }
+ function continueReport(){
+  setStep(editingFromReview?4:step+1);
+  setEditingFromReview(false);
+ }
+ function editReviewedField(targetStep){
+  setEditingFromReview(targetStep!==0);
+  setCandidates(null);
+  setStep(targetStep);
+ }
+ function speakSummary(){
+  void speak(`Report text: ${draft.description}. Confirmed location: ${draft.location}. Confirmed duration: ${draft.days} days. ${draft.hazard?'Call 112 now.':''} Please confirm.`);
  }
  async function findDuplicates(){setCandidates(await api('/candidates',draft));}
  async function submit(report,answer,incident,guided=false){
@@ -70,7 +90,7 @@ function App(){
   if(draft.description){
    if(draft.days===''||draft.days==null)next=1;
    else if(!draft.confirmed)next=2;
-   else if(draft.hazard==null)next=3;
+   else if(!draft.safetyConfirmed)next=3;
    else next=4;
   }
   setStep(next);
@@ -102,17 +122,17 @@ function App(){
    setTranscript(text);
   }}/>
  <label>Editable transcript / typed report<textarea value={transcript??draft.description} onChange={e=>transcript!==null?setTranscript(e.target.value):change('description',e.target.value)} placeholder="Blocked drain on Indiranagar 100 Feet Road for 4 days"/></label><button className="primary" disabled={(transcript??draft.description).trim().length<4} onClick={()=>run(applyTranscript)}>Use this text →</button></>}
- {step===1&&<><label>Duration in days<input type="number" min="0" max="3650" value={draft.days} onChange={e=>change('days',e.target.value)}/></label><button className="primary" disabled={draft.days===''||!Number.isInteger(Number(draft.days))||Number(draft.days)<0||Number(draft.days)>3650} onClick={()=>setStep(2)}>Next →</button></>}
- {step===2&&<><p>Demo mode: choose a known Bengaluru location. Coordinates are saved only when you confirm.</p>{cfg.locations.slice(0,3).map(l=><button key={l.name} className={'location '+(draft.location===l.name?'selected':'')} onClick={()=>{change('location',l.name);change('confirmed',false);}}>{l.name}<small>{l.lat}° N, {l.lon}° E</small></button>)}<button onClick={()=>navigator.geolocation?.getCurrentPosition(pos=>{const nearest=[...cfg.locations].sort((a,b)=>Math.hypot(a.lat-pos.coords.latitude,a.lon-pos.coords.longitude)-Math.hypot(b.lat-pos.coords.latitude,b.lon-pos.coords.longitude))[0];change('location',nearest.name);change('confirmed',false);setError('Nearest seeded place suggested. Confirm only if this is the issue location.');},()=>setError('Location permission declined. Choose a seeded place.'))}>Suggest nearest place using device location</button><label><input type="checkbox" checked={draft.confirmed} onChange={e=>change('confirmed',e.target.checked)}/> I confirm this issue location</label><button className="primary" disabled={!draft.confirmed||!draft.location} onClick={()=>setStep(3)}>Next →</button></>}
- {step===3&&<><div className="actions"><button className={draft.hazard===true?'selected':''} onClick={()=>{change('hazard',true);setError('Call 112 now');speak('Call 112 now');}}>Yes · Call 112 now</button><button className={draft.hazard===false?'selected':''} onClick={()=>change('hazard',false)}>No immediate danger</button></div><label><input type="checkbox" checked={draft.blocked} onChange={e=>change('blocked',e.target.checked)}/> Access is blocked</label><button className="primary" disabled={draft.hazard===null} onClick={()=>{setStep(4);speak(`${draft.description}. ${draft.days} days. ${draft.location}. ${draft.hazard?'Call 112 now.':''} Please confirm.`);}}>Review →</button></>}
- {step===4&&<><dl>{[['Issue',draft.description,0],['Duration',draft.days+' days',1],['Location',draft.location,2],['Safety',draft.hazard?'Immediate danger':'No immediate danger',3]].map(([k,v,s])=><div key={k}><dt>{k}</dt><dd>{v} <button onClick={()=>setStep(s)}>Edit</button></dd></div>)}</dl><button onClick={()=>speak(`${draft.description}. ${draft.location}. ${draft.days} days.`)}>Speak summary</button>
+ {step===1&&<><label>Duration in days<input type="number" min="0" max="3650" value={draft.days} onChange={e=>change('days',e.target.value)}/></label><button className="primary" disabled={draft.days===''||!Number.isInteger(Number(draft.days))||Number(draft.days)<0||Number(draft.days)>3650} onClick={continueReport}>{editingFromReview?'Save and review':'Next →'}</button></>}
+ {step===2&&<><p>Demo mode: choose a known Bengaluru location. Coordinates are saved only when you confirm.</p>{cfg.locations.slice(0,3).map(l=><button key={l.name} className={'location '+(draft.location===l.name?'selected':'')} onClick={()=>{change('location',l.name);change('confirmed',false);}}>{l.name}<small>{l.lat}° N, {l.lon}° E</small></button>)}<button onClick={()=>navigator.geolocation?.getCurrentPosition(pos=>{const nearest=[...cfg.locations].sort((a,b)=>Math.hypot(a.lat-pos.coords.latitude,a.lon-pos.coords.longitude)-Math.hypot(b.lat-pos.coords.latitude,b.lon-pos.coords.longitude))[0];change('location',nearest.name);change('confirmed',false);setError('Nearest seeded place suggested. Confirm only if this is the issue location.');},()=>setError('Location permission declined. Choose a seeded place.'))}>Suggest nearest place using device location</button><label><input type="checkbox" checked={draft.confirmed} onChange={e=>change('confirmed',e.target.checked)}/> I confirm this issue location</label><button className="primary" disabled={!draft.confirmed||!draft.location} onClick={continueReport}>{editingFromReview?'Save and review':'Next →'}</button></>}
+ {step===3&&<><div className="actions"><button aria-pressed={!!draft.safetyConfirmed&&draft.hazard===true} className={draft.safetyConfirmed&&draft.hazard===true?'selected':''} onClick={()=>confirmSafety(true)}>Yes · Call 112 now</button><button aria-pressed={!!draft.safetyConfirmed&&draft.hazard===false} className={draft.safetyConfirmed&&draft.hazard===false?'selected':''} onClick={()=>confirmSafety(false)}>No immediate danger</button></div><label><input type="checkbox" checked={draft.blocked} onChange={e=>change('blocked',e.target.checked)}/> Access is blocked</label><button className="primary" disabled={!draft.safetyConfirmed} onClick={()=>{continueReport();speakSummary();}}>{editingFromReview?'Save and review':'Review →'}</button></>}
+ {step===4&&<><dl>{[['Report text',draft.description,0],['Duration',draft.days+' days',1],['Location',draft.location,2],['Safety',draft.hazard?'Immediate danger':'No immediate danger',3]].map(([k,v,s])=><div key={k}><dt>{k}</dt><dd>{v} <button aria-label={`Edit ${k.toLowerCase()}`} onClick={()=>editReviewedField(s)}>Edit</button></dd></div>)}</dl><button onClick={speakSummary}>Speak summary</button>
  <DuplicateReview
   candidates={candidates}
   language={lang}
   onCheck={()=>run(findDuplicates)}
   onChoose={(answer,incident)=>run(()=>submit(draft,answer,incident))}
  /></>}
- {step>0&&<button className="back" onClick={()=>{setStep(step-1);setCandidates(null);}}>← Back</button>}</section>}
+ {step>0&&!editingFromReview&&<button className="back" onClick={()=>{setStep(step-1);setCandidates(null);}}>← Back</button>}</section>}
  {page==='receipt'&&receipt&&<section className="panel"><div className="eyebrow">SIMULATED RECEIPT</div><h1 className="sm">Your voice is on the map.</h1><p>No report was sent to the government.</p><p className="ref">{receipt.reference}</p><button disabled={speaking} onClick={()=>speak(receiptCopy.receipt(receipt.reference),receipt.language,true)}>{receiptCopy.speakReceipt}</button><p>Keep this private tracking link. Anyone with it can see your report.</p><a className="button primary" href={receipt.url}>Track this complaint →</a><p><input readOnly aria-label="Private tracking link" value={location.origin+receipt.url}/></p></section>}
  {page==='lookup'&&<section className="panel"><h1 className="sm">{t.track}</h1><p>Paste the private tracking link from your simulated receipt. A reference alone cannot expose a complaint.</p><input value={link} onChange={e=>setLink(e.target.value)} placeholder="http://localhost:3000/track/…"/><button className="primary" onClick={()=>{const match=link.match(/\/track\/([a-f0-9]{64})$/);if(match)location.href='/track/'+match[1];else setError('Enter a valid private tracking link');}}>Open tracking</button></section>}
  {page==='tracking'&&update&&<section className="panel">

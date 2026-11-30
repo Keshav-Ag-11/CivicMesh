@@ -75,7 +75,7 @@ export default function GuidedReport({ api, config, draft, setDraft, language, p
             ...draft, description: text, language,
             days: details.days ?? (edit ? draft.days : ''),
             location: details.location ?? (edit ? draft.location : ''),
-            confirmed: false, hazard: null, blocked: false,
+            confirmed: false, hazard: null, safetyConfirmed: false, blocked: false,
           };
           setDraft(nextDraft);
           setEdit(false);
@@ -100,7 +100,7 @@ export default function GuidedReport({ api, config, draft, setDraft, language, p
         }
         case 'hazard':
           if (command !== 'yes' && command !== 'no') break;
-          setDraft({ ...draft, hazard: command === 'yes', confirmed: false });
+          setDraft({ ...draft, hazard: command === 'yes', safetyConfirmed: true, confirmed: false });
           ask('access');
           return;
         case 'access':
